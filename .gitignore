@@ -1,0 +1,7 @@
+# PDFs das normas e extrações intermediárias (ficam no Google Drive)
+normas_pdf/
+normas_txt/
+dados/brutos/
+__pycache__/
+.pytest_cache/
+*.pyc

@@ -1,0 +1,19 @@
+name: testes
+on: [push, pull_request]
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "20" }
+      - run: pip install pytest
+      - name: Dados da página iguais aos dados-fonte
+        run: |
+          for f in ocupacoes exigencias condicoes_notas; do
+            python -c "import json,sys; a=json.load(open('dados/$f.json')); b=json.load(open('docs/dados/$f.json')); sys.exit(a!=b)"
+          done
+      - run: python -m pytest -q testes
+      - run: node testes/test_motor_js.js

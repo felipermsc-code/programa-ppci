@@ -1,0 +1,13 @@
+{
+ "_explicacao": "Transcrição em forma de regra das notas que dependem de dados do imóvel. Chave = 'TABELA:nota'. Tipos: area_min, lotacao_min, pavimentos_min (valores 'igual ou superior'), pavimentos_maior_que, isentas (divisões dispensadas), somente (só estas divisões), vital_para (marca o sistema como vital só para estas divisões), ou (basta uma das condições), info (não condiciona, só informa). Notas sem regra aqui aparecem como 'verificar nota'.",
+ "T2:1": {"tipo": "isentas", "divisoes": ["A-1", "A-2", "J-1"]},
+ "T2:2": {"tipo": "area_min", "valor": 200},
+ "T2:3": {"tipo": "lotacao_min", "valor": 100},
+ "T2:4": {"tipo": "lotacao_min", "valor": 500, "complemento": "Somente se a edificação for considerada sem janelas. Pode ser substituído por chuveiros automáticos de resposta rápida com reserva de incêndio para 30 minutos."},
+ "T2:5": {"tipo": "info"},
+ "T2:6": {"tipo": "pavimentos_min", "valor": 4},
+ "T2:7": {"tipo": "ou", "condicoes": [{"tipo": "lotacao_min", "valor": 50}, {"tipo": "pavimentos_maior_que", "valor": 1}]},
+ "T2:8": {"tipo": "somente", "divisoes": ["F-6"]},
+ "T2:9": {"tipo": "vital_para", "divisoes": ["F-5", "F-6", "F-8", "F-11"]},
+ "T2:10": {"tipo": "lotacao_min", "valor": 250}
+}
