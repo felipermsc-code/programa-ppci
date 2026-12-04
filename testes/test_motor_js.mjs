@@ -1,7 +1,11 @@
 // Mesmos casos de testes/test_motor.py, rodando o motor em JavaScript.
-const fs = require("fs"), path = require("path"), assert = require("assert");
-const { criarMotor } = require("../docs/motor.js");
-const ler = (f) => JSON.parse(fs.readFileSync(path.join(__dirname, "../docs/dados", f), "utf8"));
+import fs from "fs";
+import path from "path";
+import assert from "assert";
+import { fileURLToPath } from "url";
+import { criarMotor } from "../web/src/engine/motor.js";
+const aqui = path.dirname(fileURLToPath(import.meta.url));
+const ler = (f) => JSON.parse(fs.readFileSync(path.join(aqui, "../dados", f), "utf8"));
 const M = criarMotor(ler("ocupacoes.json"), ler("exigencias.json"), ler("condicoes_notas.json"), ler("riscos_especificos.json"));
 const st = (r, n) => r.itens.find((i) => i.smsci.toLowerCase().startsWith(n.toLowerCase()));
 let ok = 0;

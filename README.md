@@ -5,19 +5,32 @@ Normativas do Corpo de Bombeiros Militar de Santa Catarina.
 
 **Página:** publicada pelo GitHub Pages a partir da pasta `docs/`.
 
-## Etapa atual: 2 — Exigências de SMSCI (IN 1 - Parte 2)
-- Tabela 1 (ocupações) e Tabelas 2 a 29 (exigências) extraídas do PDF da norma, com o texto das notas.
-- Escolha automática da tabela e da coluna (área, altura, pavimentos — arts. 7º e 8º).
-- Notas de todas as tabelas (2 a 29) escritas como regras: o programa decide sozinho as que dependem de
-  área, altura, pavimentos, lotação ou divisão. As que dependem de algo que ele não sabe (átrios, GLP,
-  área de depósito, carga de incêndio…) aparecem como "a verificar", com o motivo.
-- Várias ocupações no mesmo imóvel (arts. 10 a 12): o programa classifica em mista (> 10% da área),
-  secundária (≤ 10%) ou subsidiária, e aplica soma de áreas, altura total ou por ocupação
-  (compartimentadas) e blocos isolados. Cada sistema mostra a abrangência (toda a edificação ou só uma área).
-- Gás combustível (IN 8) só quando há instalação; riscos específicos do art. 15 (ex.: piscinas — IN 33).
-- Conferido com memoriais reais aprovados: escola E-1 (Tabela 7) e complexo aquático F-3 + E-1
-  (mesmos 14 sistemas do comprovante do CBMSC).
-- Projetos salvos no navegador, com exportar/importar arquivo; relatório para baixar ou imprimir.
+## Etapa atual: 3 — Planta baixa, memorial e orçamento
+A aplicação tem quatro abas, todas ligadas ao mesmo projeto:
+
+| Aba | O que faz |
+|---|---|
+| **Exigências** | dados do imóvel e sistemas exigidos pela IN 1 (Tabelas 1 a 29, notas, ocupações mistas) |
+| **Planta baixa** | importa o DWG/DXF da arquitetura e permite inserir, mover, girar e apagar extintores, iluminação, sinalização, alarme, detecção, hidrantes, barras antipânico e rotas de fuga |
+| **Memorial** | memorial descritivo gerado a partir das exigências e da planta (imprimir/PDF ou baixar HTML) |
+| **Orçamento** | quantitativo tirado da planta, preço unitário e código SINAPI editáveis, itens avulsos, BDI e exportação CSV |
+
+Qualquer mudança na planta atualiza na hora o memorial e o orçamento. Desfazer/Refazer (Ctrl+Z / Ctrl+Y)
+vale para tudo. Os projetos ficam gravados no navegador (salvamento automático) e podem ser exportados
+em arquivo `.ppci.json`.
+
+### Planta baixa
+- **Importar planta:** DWG (R14 a 2018+) ou DXF. A leitura é feita no próprio navegador (o arquivo não é enviado
+  a lugar nenhum). A unidade (mm, cm ou m) é sugerida pelo tamanho do desenho; camadas de selo/carimbo começam ocultas.
+- **Inserir:** escolha o símbolo na paleta e clique na planta (R gira antes de inserir).
+- **Editar:** clique para selecionar (Shift soma à seleção), arraste para mover, R gira, Delete apaga, Esc cancela.
+- **Rota de fuga:** clique os pontos (Shift = ortogonal), Enter ou duplo clique termina, Backspace volta um ponto.
+- **Verificações:** número mínimo de extintores, placa junto ao extintor, espaçamento da iluminação (4 × altura),
+  placa de SAÍDA, central e acionador de alarme, unidades de passagem das saídas e comprimento das rotas.
+- **Exportar:** "DWG prevenção" só com as camadas PCI-* (colar no desenho original com *Colar nas coordenadas
+  originais*); "DWG completo"/"DXF completo" com a arquitetura junto. Cada tipo vira um bloco `PPCI_<TIPO>` e há legenda.
+
+Preços padrão do orçamento são ilustrativos: troque pelos valores de referência (SINAPI-SC ou cotação).
 
 Resultado de apoio:
 a verificação final e a responsabilidade técnica são do RT.
@@ -25,15 +38,22 @@ a verificação final e a responsabilidade técnica são do RT.
 ## Estrutura
 | Pasta | Conteúdo |
 |---|---|
-| `docs/` | a aplicação web (HTML + `motor.js` + `dados/`) servida pelo GitHub Pages |
+| `web/` | código-fonte da aplicação (React + TypeScript + Vite) |
+| `docs/` | aplicação compilada (`npm run build` em `web/`), servida pelo GitHub Pages |
 | `dados/` | base gerada das normas e `condicoes_notas.json` (notas escritas como regras) |
-| `app/motor.py` | o mesmo motor de regras em Python (testes e futuras etapas com DXF) |
+| `app/motor.py` | o mesmo motor de regras em Python (testes) |
 | `ferramentas/` | scripts que geram `dados/` a partir dos PDFs |
 | `testes/` | casos conferidos manualmente com a norma |
+
+## Desenvolver
+```bash
+cd web && npm install && npm run dev     # servidor local
+npm test && npm run build                # testes e recompilar docs/
+```
 
 ## Atualizar a base quando a norma mudar
 ```bash
 python ferramentas/gerar_base_in01.py normas_pdf/IN01_parte2.pdf dados/
-python -c "import json;[json.dump(json.load(open(f'dados/{f}.json')),open(f'docs/dados/{f}.json','w'),ensure_ascii=False,separators=(',',':')) for f in ('ocupacoes','exigencias','condicoes_notas','riscos_especificos')]"
-python -m pytest testes && node testes/test_motor_js.js
+python -m pytest testes && node testes/test_motor_js.mjs
+cd web && npm run build
 ```
