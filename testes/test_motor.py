@@ -66,7 +66,7 @@ def test_a1_pede_coluna_e_depois_avalia():
     r = avaliar(Imovel(divisao="A-1", area=120, altura=0))
     assert r.tabela["id"] == "T3-A1" and r.precisa_coluna
     r = avaliar(Imovel(divisao="A-1", area=120, altura=0, coluna=0))
-    assert st(r, "Isolamento")["status"] == "verificar"
+    assert st(r, "Isolamento")["status"] == "exigido"   # nota 11: geminada
 
 
 def test_divisao_sem_tabela():
@@ -77,3 +77,50 @@ def test_divisao_sem_tabela():
 def test_terrea_zera_altura():
     r = avaliar(Imovel(divisao="C-1", area=1000, altura=5, pavimentos=1))
     assert r.coluna["rotulo"] == "Térreo"
+
+
+# Memorial real (escola E-1, 6.530 m², H 15,40 m, 5 pavimentos, 997 pessoas):
+# os 15 sistemas do memorial saem exigidos e os 4 ausentes saem não exigidos.
+MEMORIAL_E1_EXIGIDOS = ["Acesso de viaturas", "Alarme", "Brigada", "Compartimentação vertical",
+                        "Controle de materiais", "Detecção", "Extintores", "Gás", "Hidráulico",
+                        "Iluminação", "Instalação elétrica", "Plano", "Proteção estrutural",
+                        "Saídas", "Sinalização"]
+MEMORIAL_E1_NAO = ["Chuveiros", "Compartimentação horizontal", "Controle de fumaça", "Elevador"]
+
+
+def test_memorial_escola_e1():
+    r = avaliar(Imovel(divisao="E-1", area=6530, altura=15.4, pavimentos=5, lotacao=997))
+    assert r.tabela["id"] == "T7" and r.coluna["rotulo"] == "12 < H ≤ 23"
+    for s in MEMORIAL_E1_EXIGIDOS:
+        assert st(r, s)["status"] == "exigido", s
+    for s in MEMORIAL_E1_NAO:
+        assert st(r, s)["status"] == "nao_exigido", s
+
+
+def test_escola_menor_dispensa_deteccao():
+    r = avaliar(Imovel(divisao="E-1", area=4000, altura=15.4, pavimentos=5, lotacao=600))
+    assert st(r, "Detecção")["status"] == "nao_exigido"      # T7 nota 7: E-1 só > 5.000 m²
+    r = avaliar(Imovel(divisao="E-5", area=4000, altura=15.4, pavimentos=5, lotacao=600))
+    assert st(r, "Detecção")["status"] == "exigido"          # E-5: > 750 m²
+
+
+def test_residencial_a2_isento_brigada():
+    r = avaliar(Imovel(divisao="A-2", area=2000, altura=20, pavimentos=7))
+    assert st(r, "Brigada")["status"] == "nao_exigido"       # T3 nota 1
+    r = avaliar(Imovel(divisao="A-3", area=2000, altura=20, pavimentos=7))
+    assert st(r, "Brigada")["status"] == "exigido"
+
+
+def test_nota_que_depende_de_fato_desconhecido():
+    r = avaliar(Imovel(divisao="C-2", area=4000, altura=0, pavimentos=1, lotacao=300))
+    ch = st(r, "Chuveiros")
+    if ch["status"] != "nao_exigido":                           # célula marcada nesta coluna
+        assert ch["status"] == "verificar" and "carga de incêndio" in ch["notas"][0]["complemento"]
+
+
+def test_notas_alternativas_na_mesma_celula():
+    # T24 (M-2): notas 3 (área ≥ 750) e 4 (altura > 12) na mesma célula valem como "ou"
+    r = avaliar(Imovel(divisao="M-2", area=500, altura=15, pavimentos=5, coluna=0))
+    assert st(r, "Iluminação")["status"] == "exigido"
+    r = avaliar(Imovel(divisao="M-2", area=500, altura=6, pavimentos=2, coluna=0))
+    assert st(r, "Iluminação")["status"] == "nao_exigido"

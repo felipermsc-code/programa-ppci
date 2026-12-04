@@ -6,6 +6,7 @@
   function criarMotor(ocupacoes, exigencias, condicoesBrutas) {
     const CONDICOES = {};
     for (const [k, v] of Object.entries(condicoesBrutas)) if (!k.startsWith("_")) CONDICOES[k] = v;
+    const GRUPOS_OU = condicoesBrutas._grupos_ou || [];
     const TABELAS = Object.fromEntries(exigencias.tabelas.map((t) => [t.id, t]));
     const DIVISOES = Object.fromEntries(ocupacoes.ocupacoes.map((o) => [o.divisao, o]));
     const g = (x) => Number(x).toLocaleString("pt-BR", { maximumFractionDigits: 2 });
@@ -57,46 +58,86 @@
       return cols[im.coluna];
     }
 
-    function avaliarCondicao(c, im) {
+    // true / false, ou null quando não dá para decidir; motivos do null vão para `pend`
+    // ("lotacao" = falta o dado; outro texto = condição que o programa não sabe avaliar)
+    function avaliarCondicao(c, im, pend) {
+      const v = c.valor;
       switch (c.tipo) {
-        case "area_min": return im.area >= c.valor;
-        case "lotacao_min": return im.lotacao == null ? null : im.lotacao >= c.valor;
-        case "pavimentos_min": return im.pavimentos >= c.valor;
-        case "pavimentos_maior_que": return im.pavimentos > c.valor;
+        case "area_min": return im.area >= v;
+        case "area_maior_que": return im.area > v;
+        case "altura_min": return im.altura >= v;
+        case "altura_maior_que": return im.altura > v;
+        case "lotacao_min":
+        case "lotacao_maior_que":
+          if (im.lotacao == null) { pend.push("lotacao"); return null; }
+          return c.tipo === "lotacao_min" ? im.lotacao >= v : im.lotacao > v;
+        case "pavimentos_min": return im.pavimentos >= v;
+        case "pavimentos_maior_que": return im.pavimentos > v;
         case "isentas": return !c.divisoes.includes(im.divisao);
         case "somente": return c.divisoes.includes(im.divisao);
-        case "ou": {
-          const res = c.condicoes.map((x) => avaliarCondicao(x, im));
-          if (res.includes(true)) return true;
-          return res.includes(null) ? null : false;
+        case "nunca": return false;
+        case "verificar": pend.push(c.texto); return null;
+        case "por_divisao": {
+          const sub = Object.prototype.hasOwnProperty.call(c.casos, im.divisao) ? c.casos[im.divisao] : (c.padrao || { tipo: "sempre" });
+          return avaliarCondicao(sub, im, pend);
         }
-        default: return true;
+        case "ou":
+        case "e": {
+          const locais = [];
+          const res = c.condicoes.map((x) => avaliarCondicao(x, im, locais));
+          const decisivo = c.tipo === "ou";
+          if (res.includes(decisivo)) return decisivo;
+          if (res.includes(null)) { pend.push(...locais); return null; }
+          return !decisivo;
+        }
+        default: return true; // sempre, info, vital_para
       }
+    }
+
+    function grupoOu(tId, n) {
+      const g = GRUPOS_OU.find((g) => g.tabela === tId && g.notas.includes(n));
+      return g ? g.notas : null;
     }
 
     function avaliarCelula(t, linha, cel, im) {
       const item = { smsci: linha.smsci, in: linha.in, texto_tabela: cel.texto, vital: cel.vital, notas: [] };
       if (!cel.exigido) { item.status = "nao_exigido"; return item; }
-      let status = "exigido";
       for (const n of cel.notas) {
         const nota = { numero: n, texto: t.notas[String(n)] || "(texto da nota não encontrado)" };
         const c = CONDICOES[`${t.id}:${n}`];
-        if (!c) { nota.avaliacao = "verificar"; if (status === "exigido") status = "verificar"; }
+        if (!c) nota.avaliacao = "verificar";
         else if (c.tipo === "vital_para") { item.vital = c.divisoes.includes(im.divisao); nota.avaliacao = "informativa"; }
         else if (c.tipo === "info") nota.avaliacao = "informativa";
         else {
-          const ok = avaliarCondicao(c, im);
-          if (ok === false) { nota.avaliacao = "dispensa"; status = "nao_exigido"; }
-          else if (ok === null) { nota.avaliacao = "falta_dado"; if (status !== "nao_exigido") status = "verificar"; }
-          else {
+          const pend = [];
+          const ok = avaliarCondicao(c, im, pend);
+          if (ok === false) nota.avaliacao = "dispensa";
+          else if (ok === null) {
+            nota.avaliacao = pend.includes("lotacao") ? "falta_dado" : "verificar";
+            const textos = [...new Set(pend.filter((p) => p !== "lotacao"))];
+            if (textos.length) nota.complemento = textos.join(" ");
+          } else {
             nota.avaliacao = "atendida";
-            if (c.complemento) { nota.complemento = c.complemento; if (status === "exigido") status = "verificar"; }
+            if (c.complemento) nota.complemento = c.complemento;
           }
         }
         item.notas.push(nota);
       }
-      item.status = status;
-      if (status === "nao_exigido") item.vital = false;
+      // notas da mesma célula que valem como alternativas ("ou")
+      const avs = Object.fromEntries(item.notas.map((nt) => [nt.numero, nt.avaliacao]));
+      for (const nt of item.notas) {
+        const g = grupoOu(t.id, nt.numero);
+        if (g && nt.avaliacao === "dispensa") {
+          const outras = g.filter((m) => m !== nt.numero && m in avs).map((m) => avs[m]);
+          if (outras.some((a) => a === "atendida" || a === "falta_dado" || a === "verificar")) nt.avaliacao = "alternativa";
+        }
+      }
+      const lista = item.notas.map((nt) => nt.avaliacao);
+      if (lista.includes("dispensa")) item.status = "nao_exigido";
+      else if (lista.some((a) => a === "falta_dado" || a === "verificar") ||
+               item.notas.some((nt) => nt.avaliacao === "atendida" && nt.complemento)) item.status = "verificar";
+      else item.status = "exigido";
+      if (item.status === "nao_exigido") item.vital = false;
       return item;
     }
 

@@ -21,7 +21,9 @@ def _carrega(nome):
 
 OCUPACOES = _carrega("ocupacoes.json")
 EXIGENCIAS = _carrega("exigencias.json")
-CONDICOES = {k: v for k, v in _carrega("condicoes_notas.json").items() if not k.startswith("_")}
+_COND = _carrega("condicoes_notas.json")
+CONDICOES = {k: v for k, v in _COND.items() if not k.startswith("_")}
+CONDICOES_GRUPOS_OU = _COND.get("_grupos_ou", [])
 TABELAS = {t["id"]: t for t in EXIGENCIAS["tabelas"]}
 DIVISOES = {o["divisao"]: o for o in OCUPACOES["ocupacoes"]}
 
@@ -114,27 +116,61 @@ def escolher_coluna(t: dict, im: Imovel, r: Resultado):
 
 # ---------------------------------------------------------------- notas
 
-def _avaliar_condicao(cond, im: Imovel):
-    """Devolve True/False, ou None quando falta informação para decidir."""
+def _avaliar_condicao(cond, im: Imovel, pendencias: list):
+    """Devolve True/False, ou None quando não dá para decidir.
+
+    Em `pendencias` ficam os motivos do None: "lotacao" (falta o dado) ou o texto
+    de uma condição que o programa não sabe avaliar.
+    """
     tp = cond["tipo"]
+    v = cond.get("valor")
     if tp == "area_min":
-        return im.area >= cond["valor"]
-    if tp == "lotacao_min":
-        return None if im.lotacao is None else im.lotacao >= cond["valor"]
+        return im.area >= v
+    if tp == "area_maior_que":
+        return im.area > v
+    if tp == "altura_min":
+        return im.altura >= v
+    if tp == "altura_maior_que":
+        return im.altura > v
+    if tp in ("lotacao_min", "lotacao_maior_que"):
+        if im.lotacao is None:
+            pendencias.append("lotacao")
+            return None
+        return im.lotacao >= v if tp == "lotacao_min" else im.lotacao > v
     if tp == "pavimentos_min":
-        return im.pavimentos >= cond["valor"]
+        return im.pavimentos >= v
     if tp == "pavimentos_maior_que":
-        return im.pavimentos > cond["valor"]
+        return im.pavimentos > v
     if tp == "isentas":
         return im.divisao not in cond["divisoes"]
     if tp == "somente":
         return im.divisao in cond["divisoes"]
-    if tp == "ou":
-        res = [_avaliar_condicao(c, im) for c in cond["condicoes"]]
-        if any(x is True for x in res):
-            return True
-        return None if any(x is None for x in res) else False
-    return True  # info, vital_para: não condicionam a exigência
+    if tp == "nunca":
+        return False
+    if tp == "verificar":
+        pendencias.append(cond["texto"])
+        return None
+    if tp == "por_divisao":
+        sub = cond["casos"].get(im.divisao, cond.get("padrao", {"tipo": "sempre"}))
+        return _avaliar_condicao(sub, im, pendencias)
+    if tp in ("ou", "e"):
+        locais = []
+        res = [_avaliar_condicao(c, im, locais) for c in cond["condicoes"]]
+        decisivo = True if tp == "ou" else False
+        if decisivo in res:
+            return decisivo
+        if None in res:
+            pendencias.extend(locais)
+            return None
+        return not decisivo
+    return True  # sempre, info, vital_para: não condicionam a exigência
+
+
+def _grupo_ou(t_id, n):
+    for g in CONDICOES_GRUPOS_OU:
+        if g["tabela"] == t_id and n in g["notas"]:
+            return tuple(g["notas"])
+    return None
 
 
 def avaliar_celula(t: dict, linha: dict, celula: dict, im: Imovel):
@@ -149,36 +185,52 @@ def avaliar_celula(t: dict, linha: dict, celula: dict, im: Imovel):
         item["status"] = "nao_exigido"
         return item
 
-    status = "exigido"
     for n in celula["notas"]:
         texto = t["notas"].get(str(n), "(texto da nota não encontrado)")
         nota = {"numero": n, "texto": texto}
         cond = CONDICOES.get(f"{t['id']}:{n}")
         if cond is None:
             nota["avaliacao"] = "verificar"
-            if status == "exigido":
-                status = "verificar"
         elif cond["tipo"] == "vital_para":
             item["vital"] = im.divisao in cond["divisoes"]
             nota["avaliacao"] = "informativa"
         elif cond["tipo"] == "info":
             nota["avaliacao"] = "informativa"
         else:
-            ok = _avaliar_condicao(cond, im)
+            pend = []
+            ok = _avaliar_condicao(cond, im, pend)
             if ok is False:
                 nota["avaliacao"] = "dispensa"
-                status = "nao_exigido"
             elif ok is None:
-                nota["avaliacao"] = "falta_dado"
-                if status != "nao_exigido":
-                    status = "verificar"
+                nota["avaliacao"] = "falta_dado" if "lotacao" in pend else "verificar"
+                textos = [p for p in pend if p != "lotacao"]
+                if textos:
+                    nota["complemento"] = " ".join(dict.fromkeys(textos))
             else:
                 nota["avaliacao"] = "atendida"
                 if cond.get("complemento"):
                     nota["complemento"] = cond["complemento"]
-                    if status == "exigido":
-                        status = "verificar"
         item["notas"].append(nota)
+
+    # notas da mesma célula que valem como alternativas ("ou")
+    avs = {nt["numero"]: nt["avaliacao"] for nt in item["notas"]}
+    for nt in item["notas"]:
+        g = _grupo_ou(t["id"], nt["numero"])
+        if g and nt["avaliacao"] == "dispensa":
+            outras = [avs[m] for m in g if m != nt["numero"] and m in avs]
+            if "atendida" in outras:
+                nt["avaliacao"] = "alternativa"
+            elif any(a in ("falta_dado", "verificar") for a in outras):
+                nt["avaliacao"] = "alternativa"
+
+    avs = [nt["avaliacao"] for nt in item["notas"]]
+    if "dispensa" in avs:
+        status = "nao_exigido"
+    elif any(a in ("falta_dado", "verificar") for a in avs) or any(
+            nt.get("complemento") for nt in item["notas"] if nt["avaliacao"] == "atendida"):
+        status = "verificar"
+    else:
+        status = "exigido"
     item["status"] = status
     if status == "nao_exigido":
         item["vital"] = False

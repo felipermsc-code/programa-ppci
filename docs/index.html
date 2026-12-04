@@ -65,7 +65,7 @@ tr.na td{color:var(--suave)}tr.na td.sis{font-weight:400}
 .nota{font-size:13px;color:var(--suave);line-height:1.4;margin:0 0 4px}
 .nota b{color:var(--ink)}
 .av{font-size:12px;padding:0 5px;border-radius:3px;margin-left:4px;white-space:nowrap}
-.av-atendida{background:var(--ok-fundo);color:var(--ok)}.av-dispensa{background:var(--cinza)}.av-verificar,.av-falta_dado{background:var(--at-fundo);color:var(--at)}.av-informativa{background:var(--cinza)}
+.av-atendida{background:var(--ok-fundo);color:var(--ok)}.av-dispensa{background:var(--cinza)}.av-verificar,.av-falta_dado{background:var(--at-fundo);color:var(--at)}.av-informativa,.av-alternativa{background:var(--cinza)}
 .filtros{display:flex;gap:6px;flex-wrap:wrap}
 .filtros button{min-height:36px;font-size:14px;padding:0 12px}
 .filtros button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -162,7 +162,7 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const semAc = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const ST = { exigido: ["Exigido", "s-ex"], verificar: ["A verificar", "s-ve"], nao_exigido: ["Não exigido", "s-na"] };
-const AV = { atendida: "nota confere: exigido", dispensa: "nota confere: dispensado", verificar: "verificar", falta_dado: "falta informar dado", informativa: "informativa" };
+const AV = { atendida: "nota confere: exigido", dispensa: "nota confere: dispensado", verificar: "verificar no projeto", falta_dado: "falta informar dado", informativa: "informativa", alternativa: "outra nota da célula já exige" };
 let M = null, ocup = [], ultimo = null, filtro = "todos", tabAtual = null, colPend = null;
 let db = null, uid = null, downloads = null, projetoId = null;
 
@@ -240,7 +240,7 @@ let tm; const agendar = () => { clearTimeout(tm); tm = setTimeout(avaliar, 200);
 // ---------------------------------------------------- relatório
 function relatorioHTML() {
   const { r, d } = ultimo, nome = $("nome").value.trim() || "Projeto sem nome";
-  const linhas = r.itens.map((i) => `<tr><td>${esc(i.smsci)}${i.vital ? " (V)" : ""}</td><td>${esc(i.in)}</td><td>${ST[i.status][0]}</td><td>${i.notas.map((x) => `Nota ${x.numero}: ${esc(x.texto)} [${AV[x.avaliacao]}]`).join("<br>")}</td></tr>`).join("");
+  const linhas = r.itens.map((i) => `<tr><td>${esc(i.smsci)}${i.vital ? " (V)" : ""}</td><td>${esc(i.in)}</td><td>${ST[i.status][0]}</td><td>${i.notas.map((x) => `Nota ${x.numero}: ${esc(x.texto)} [${AV[x.avaliacao]}]${x.complemento ? ` — ${esc(x.complemento)}` : ""}`).join("<br>")}</td></tr>`).join("");
   return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(nome)} – exigências</title>
 <style>body{font:14px/1.45 Arial,sans-serif;margin:28px;color:#111}h1{font-size:20px;margin:0}table{border-collapse:collapse;width:100%;margin-top:12px}td,th{border:1px solid #999;padding:5px 7px;vertical-align:top;text-align:left}th{background:#eee}.p{color:#555}</style></head><body>
 <h1>${esc(nome)}</h1><p class="p">${esc($("endereco").value)}</p>

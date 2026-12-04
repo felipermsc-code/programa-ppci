@@ -39,8 +39,35 @@ caso("D-1 alto", () => { const r = M.avaliar({ divisao: "D-1", area: 600, altura
 caso("limite 750", () => { const r = M.avaliar({ divisao: "D-1", area: 750, altura: 0 }); assert.equal(r.tabela.id, "T2"); assert.ok(r.alertas.length); });
 caso("A-1", () => {
   assert.ok(M.avaliar({ divisao: "A-1", area: 120, altura: 0 }).precisa_coluna);
-  assert.equal(st(M.avaliar({ divisao: "A-1", area: 120, altura: 0, coluna: 0 }), "Isolamento").status, "verificar");
+  assert.equal(st(M.avaliar({ divisao: "A-1", area: 120, altura: 0, coluna: 0 }), "Isolamento").status, "exigido");
 });
 caso("F-7", () => { const r = M.avaliar({ divisao: "F-7", area: 100, altura: 0 }); assert.equal(r.tabela, null); assert.ok(r.mensagem.includes("IN 24")); });
 caso("térrea zera altura", () => assert.equal(M.avaliar({ divisao: "C-1", area: 1000, altura: 5, pavimentos: 1 }).coluna.rotulo, "Térreo"));
+
+// Memorial real (escola E-1): 15 sistemas exigidos, 4 não exigidos
+caso("memorial E-1", () => {
+  const r = M.avaliar({ divisao: "E-1", area: 6530, altura: 15.4, pavimentos: 5, lotacao: 997 });
+  assert.equal(r.tabela.id, "T7"); assert.equal(r.coluna.rotulo, "12 < H ≤ 23");
+  for (const s of ["Acesso de viaturas", "Alarme", "Brigada", "Compartimentação vertical", "Controle de materiais",
+    "Detecção", "Extintores", "Gás", "Hidráulico", "Iluminação", "Instalação elétrica", "Plano",
+    "Proteção estrutural", "Saídas", "Sinalização"]) assert.equal(st(r, s).status, "exigido", s);
+  for (const s of ["Chuveiros", "Compartimentação horizontal", "Controle de fumaça", "Elevador"])
+    assert.equal(st(r, s).status, "nao_exigido", s);
+});
+caso("E-1 menor sem detecção", () => {
+  assert.equal(st(M.avaliar({ divisao: "E-1", area: 4000, altura: 15.4, pavimentos: 5, lotacao: 600 }), "Detecção").status, "nao_exigido");
+  assert.equal(st(M.avaliar({ divisao: "E-5", area: 4000, altura: 15.4, pavimentos: 5, lotacao: 600 }), "Detecção").status, "exigido");
+});
+caso("A-2 isento de brigada", () => {
+  assert.equal(st(M.avaliar({ divisao: "A-2", area: 2000, altura: 20, pavimentos: 7 }), "Brigada").status, "nao_exigido");
+  assert.equal(st(M.avaliar({ divisao: "A-3", area: 2000, altura: 20, pavimentos: 7 }), "Brigada").status, "exigido");
+});
+caso("C-2 chuveiros verificar", () => {
+  const ch = st(M.avaliar({ divisao: "C-2", area: 4000, altura: 0, pavimentos: 1, lotacao: 300 }), "Chuveiros");
+  assert.equal(ch.status, "verificar"); assert.ok(ch.notas[0].complemento.includes("carga de incêndio"));
+});
+caso("M-2 notas alternativas", () => {
+  assert.equal(st(M.avaliar({ divisao: "M-2", area: 500, altura: 15, pavimentos: 5, coluna: 0 }), "Iluminação").status, "exigido");
+  assert.equal(st(M.avaliar({ divisao: "M-2", area: 500, altura: 6, pavimentos: 2, coluna: 0 }), "Iluminação").status, "nao_exigido");
+});
 console.log(ok + " casos OK");

@@ -193,37 +193,65 @@ def linhas_texto_fora(page, bboxes):
     return out
 
 
+ROTULO = re.compile(r"^(\d{1,2}|[a-e])(?:\s+(.*))?$")
+AVISOS = []  # problemas encontrados na leitura das notas
+
+
 def parse_notas(linhas):
-    """Agrupa linhas de notas. Número/letra isolado à esquerda = rótulo da nota;
-    linhas de texto sem rótulo pertencem ao rótulo verticalmente mais próximo."""
-    rotulos, textos = [], []
+    """Agrupa as linhas de notas.
+
+    No PDF, linhas da mesma nota ficam a ~1,3 pt umas das outras e notas
+    diferentes a ~4,2 pt. O número da nota fica à esquerda (x < 50): na
+    mesma linha do texto ou sozinho, centralizado verticalmente no bloco.
+    """
     secao = "especificas"
-    for ln in linhas:
-        t = ln["text"].strip()
+    grupos = []          # cada grupo: {"secao", "linhas": [(top, texto)], "rotulo", "top", "bottom"}
+    soltos = []          # números sozinhos: (y_centro, rotulo, secao)
+    for ln in sorted(linhas, key=lambda l: l["top"]):
+        t = ln["text"].replace("\x00", "ft").strip()  # ligadura "ft" (shafts) vem como NUL
         if t.startswith("NOTAS ESPEC"):
-            secao = "especificas"; continue
+            secao = "especificas"; grupos.append(None); continue
         if t.startswith("NOTAS GERAIS"):
-            secao = "gerais"; continue
-        if t.startswith("NORMAS DE SEGURANÇA") or t.startswith("TABELA") or t.startswith("Grupo"):
-            continue
-        cy = (ln["top"] + ln["bottom"]) / 2
-        m = re.match(r"^(\d{1,2}|[a-e])(?:\s+(.*))?$", t)
+            secao = "gerais"; grupos.append(None); continue
+        if t.startswith(("NORMAS DE SEGURANÇA", "TABELA", "Grupo", "DIVISÕES")):
+            grupos.append(None); continue
+        m = ROTULO.match(t)
+        if m and ln["x0"] < 50 and not m[2]:
+            soltos.append(((ln["top"] + ln["bottom"]) / 2, m[1], secao)); continue
+        rot = None
         if m and ln["x0"] < 50:
-            rotulos.append({"id": m[1], "secao": secao, "y": cy, "partes": []})
-            if m[2]:
-                rotulos[-1]["partes"].append((cy, m[2]))
+            rot, t = m[1], m[2]
+        g = grupos[-1] if grupos else None
+        if g is None or g["secao"] != secao or ln["top"] - g["bottom"] > 3.0:
+            g = {"secao": secao, "linhas": [], "rotulo": None, "top": ln["top"], "bottom": ln["bottom"]}
+            grupos.append(g)
+        g["linhas"].append((ln["top"], t)); g["bottom"] = ln["bottom"]
+        if rot:
+            if g["rotulo"]:
+                AVISOS.append(f"duas notas no mesmo bloco: {g['rotulo']} e {rot}")
+            g["rotulo"] = rot
+    grupos = [g for g in grupos if g]
+    for y, rot, sec in soltos:
+        dentro = [g for g in grupos if g["secao"] == sec and g["top"] - 1 <= y <= g["bottom"] + 1]
+        if len(dentro) != 1:
+            AVISOS.append(f"número de nota {rot} sem bloco único de texto"); continue
+        if dentro[0]["rotulo"]:
+            AVISOS.append(f"bloco com dois números: {dentro[0]['rotulo']} e {rot}")
+        dentro[0]["rotulo"] = rot
+    # itens de lista ("- ...") sem número continuam a nota anterior
+    juntos = []
+    for g in grupos:
+        if (not g["rotulo"] and juntos and juntos[-1]["secao"] == g["secao"]
+                and g["linhas"][0][1].startswith("-")):
+            juntos[-1]["linhas"] += g["linhas"]
         else:
-            textos.append((cy, t, secao))
-    for cy, t, secao in textos:
-        cands = [r for r in rotulos if r["secao"] == secao] or rotulos
-        if not cands:
-            continue
-        alvo = min(cands, key=lambda r: abs(r["y"] - cy))
-        alvo["partes"].append((cy, t))
+            juntos.append(g)
     esp, ger = {}, {}
-    for r in rotulos:
-        txt = " ".join(p for _, p in sorted(r["partes"]))
-        (ger if r["secao"] == "gerais" else esp)[r["id"]] = txt
+    for g in juntos:
+        if not g["rotulo"]:
+            AVISOS.append("texto de nota sem número: " + g["linhas"][0][1][:60]); continue
+        txt = " ".join(t for _, t in g["linhas"])
+        (ger if g["secao"] == "gerais" else esp)[g["rotulo"]] = txt
     return esp, ger
 
 
@@ -312,6 +340,8 @@ def gerar(pdf_path, saida):
 
 if __name__ == "__main__":
     ocup, tabs = gerar(sys.argv[1], sys.argv[2])
+    for a in AVISOS:
+        print("AVISO:", a)
     print(f"{len(ocup)} divisões de ocupação")
     for t in tabs:
         print(f"{t['id']:8} pág {t['pagina']}  {len(t['colunas'])} colunas  {len(t['linhas'])} linhas  "

@@ -8,7 +8,10 @@ Normativas do Corpo de Bombeiros Militar de Santa Catarina.
 ## Etapa atual: 2 — Exigências de SMSCI (IN 1 - Parte 2)
 - Tabela 1 (ocupações) e Tabelas 2 a 29 (exigências) extraídas do PDF da norma, com o texto das notas.
 - Escolha automática da tabela e da coluna (área, altura, pavimentos — arts. 7º e 8º).
-- Notas condicionais da Tabela 2 avaliadas automaticamente; nas demais aparecem como "a verificar".
+- Notas de todas as tabelas (2 a 29) escritas como regras: o programa decide sozinho as que dependem de
+  área, altura, pavimentos, lotação ou divisão. As que dependem de algo que ele não sabe (átrios, GLP,
+  área de depósito, carga de incêndio…) aparecem como "a verificar", com o motivo.
+- Conferido com um memorial real aprovado (escola E-1, Tabela 7): mesmo resultado nos 19 sistemas.
 - Projetos salvos no navegador, com exportar/importar arquivo; relatório para baixar ou imprimir.
 
 Limites: uma ocupação por imóvel (ainda sem ocupações mistas/secundárias). Resultado de apoio:
