@@ -12,7 +12,7 @@ jobs:
       - run: pip install pytest
       - name: Dados da página iguais aos dados-fonte
         run: |
-          for f in ocupacoes exigencias condicoes_notas; do
+          for f in ocupacoes exigencias condicoes_notas riscos_especificos; do
             python -c "import json,sys; a=json.load(open('dados/$f.json')); b=json.load(open('docs/dados/$f.json')); sys.exit(a!=b)"
           done
       - run: python -m pytest -q testes

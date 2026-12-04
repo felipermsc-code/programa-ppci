@@ -11,10 +11,15 @@ Normativas do Corpo de Bombeiros Militar de Santa Catarina.
 - Notas de todas as tabelas (2 a 29) escritas como regras: o programa decide sozinho as que dependem de
   área, altura, pavimentos, lotação ou divisão. As que dependem de algo que ele não sabe (átrios, GLP,
   área de depósito, carga de incêndio…) aparecem como "a verificar", com o motivo.
-- Conferido com um memorial real aprovado (escola E-1, Tabela 7): mesmo resultado nos 19 sistemas.
+- Várias ocupações no mesmo imóvel (arts. 10 a 12): o programa classifica em mista (> 10% da área),
+  secundária (≤ 10%) ou subsidiária, e aplica soma de áreas, altura total ou por ocupação
+  (compartimentadas) e blocos isolados. Cada sistema mostra a abrangência (toda a edificação ou só uma área).
+- Gás combustível (IN 8) só quando há instalação; riscos específicos do art. 15 (ex.: piscinas — IN 33).
+- Conferido com memoriais reais aprovados: escola E-1 (Tabela 7) e complexo aquático F-3 + E-1
+  (mesmos 14 sistemas do comprovante do CBMSC).
 - Projetos salvos no navegador, com exportar/importar arquivo; relatório para baixar ou imprimir.
 
-Limites: uma ocupação por imóvel (ainda sem ocupações mistas/secundárias). Resultado de apoio:
+Resultado de apoio:
 a verificação final e a responsabilidade técnica são do RT.
 
 ## Estrutura
@@ -29,6 +34,6 @@ a verificação final e a responsabilidade técnica são do RT.
 ## Atualizar a base quando a norma mudar
 ```bash
 python ferramentas/gerar_base_in01.py normas_pdf/IN01_parte2.pdf dados/
-python -c "import json;[json.dump(json.load(open(f'dados/{f}.json')),open(f'docs/dados/{f}.json','w'),ensure_ascii=False,separators=(',',':')) for f in ('ocupacoes','exigencias','condicoes_notas')]"
+python -c "import json;[json.dump(json.load(open(f'dados/{f}.json')),open(f'docs/dados/{f}.json','w'),ensure_ascii=False,separators=(',',':')) for f in ('ocupacoes','exigencias','condicoes_notas','riscos_especificos')]"
 python -m pytest testes && node testes/test_motor_js.js
 ```

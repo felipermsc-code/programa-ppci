@@ -124,3 +124,60 @@ def test_notas_alternativas_na_mesma_celula():
     assert st(r, "Iluminação")["status"] == "exigido"
     r = avaliar(Imovel(divisao="M-2", area=500, altura=6, pavimentos=2, coluna=0))
     assert st(r, "Iluminação")["status"] == "nao_exigido"
+
+
+# ---------------------------------------------------------------- várias ocupações
+from app.motor import Conjunto, Ocupacao, avaliar_conjunto  # noqa: E402
+
+
+def item(o, nome):
+    return next(i for i in o["itens"] if i["smsci"].lower().startswith(nome.lower()))
+
+
+def test_exemplo2_ginasio_piscina_com_salas_e1_secundaria():
+    # Complexo aquático: F-3 3.632,42 m² + E-1 341,69 m² (8,6%), térreo com mezanino, sem gás, com piscina.
+    # Comprovante do CBMSC lista: AVtr, AI, BI, CMAR, DAI, IEL, IE, PPE, SE, SHP, SAL, TRRF, MSP, SAP.
+    o = avaliar_conjunto(Conjunto(ocupacoes=[Ocupacao("F-3", 3632.42, 433), Ocupacao("E-1", 341.69, 98)],
+                                  altura=0, pavimentos=1, area_total=3974.11, gas=False, riscos=["piscina"]))
+    assert o["classificacao"] == "secundaria"
+    exig = {i["smsci"] for i in o["itens"] if i["status"] == "exigido"}
+    esperado = ["Acesso de viaturas", "Alarme", "Brigada", "Controle de materiais", "Detecção", "Instalação elétrica",
+                "Iluminação", "Extintores", "Saídas", "Hidráulico", "Sinalização", "Proteção estrutural",
+                "Medidas de segurança para piscinas", "Sistema antissucção"]
+    for e in esperado:
+        assert any(s.startswith(e) for s in exig), e
+    assert len(exig) == len(esperado)
+    assert item(o, "Gás")["status"] == "nao_exigido"
+
+
+def test_mista_soma_area_e_usa_altura_total():
+    # Art. 11, nota 5a: J-1 + F-8 sem compartimentação, 13 m -> coluna 12 < H ≤ 23 nas duas tabelas
+    o = avaliar_conjunto(Conjunto(ocupacoes=[Ocupacao("J-1", 600), Ocupacao("F-8", 400, lotacao=300)],
+                                  altura=13, pavimentos=5))
+    assert o["classificacao"] == "mista"
+    assert [p["resultado"].coluna["rotulo"] for p in o["partes"]] == ["12 < H ≤ 23", "12 < H ≤ 23"]
+    assert all(p["area"] == 1000 for p in o["partes"])
+
+
+def test_secundaria_aplica_so_na_area():
+    # escritório (D-1) com pequena loja C-2 (< 10%): o que só a C-2 exige vale só na área dela
+    o = avaliar_conjunto(Conjunto(ocupacoes=[Ocupacao("D-1", 950), Ocupacao("C-2", 50)], altura=0, pavimentos=1,
+                                  lotacao=80))
+    assert o["classificacao"] == "secundaria"
+    for i in o["itens"]:
+        assert i["abrangencia"] in (None, "toda a edificação") or i["abrangencia"].endswith("C-2")
+
+
+def test_subsidiaria_segue_predominante():
+    o = avaliar_conjunto(Conjunto(ocupacoes=[Ocupacao("D-1", 900), Ocupacao("F-8", 100, lotacao=40, subsidiaria=True)],
+                                  altura=0, pavimentos=1))
+    assert o["partes"][1]["alcance"] == "nenhum"
+    o = avaliar_conjunto(Conjunto(ocupacoes=[Ocupacao("D-1", 900), Ocupacao("F-8", 100, lotacao=150, subsidiaria=True)],
+                                  altura=0, pavimentos=1))
+    assert o["partes"][1]["alcance"] == "local"   # art. 10, § 4º
+
+
+def test_uma_ocupacao_igual_ao_avaliar_simples():
+    a = avaliar(Imovel(divisao="E-1", area=5107.16, altura=15.4, pavimentos=5, lotacao=997))
+    o = avaliar_conjunto(Conjunto(ocupacoes=[Ocupacao("E-1", 5107.16, 997)], altura=15.4, pavimentos=5))
+    assert [(i["smsci"], i["status"]) for i in a.itens] == [(i["smsci"], i["status"]) for i in o["itens"]]

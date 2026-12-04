@@ -2,7 +2,7 @@
 const fs = require("fs"), path = require("path"), assert = require("assert");
 const { criarMotor } = require("../docs/motor.js");
 const ler = (f) => JSON.parse(fs.readFileSync(path.join(__dirname, "../docs/dados", f), "utf8"));
-const M = criarMotor(ler("ocupacoes.json"), ler("exigencias.json"), ler("condicoes_notas.json"));
+const M = criarMotor(ler("ocupacoes.json"), ler("exigencias.json"), ler("condicoes_notas.json"), ler("riscos_especificos.json"));
 const st = (r, n) => r.itens.find((i) => i.smsci.toLowerCase().startsWith(n.toLowerCase()));
 let ok = 0;
 const caso = (nome, f) => { f(); ok++; };
@@ -69,5 +69,18 @@ caso("C-2 chuveiros verificar", () => {
 caso("M-2 notas alternativas", () => {
   assert.equal(st(M.avaliar({ divisao: "M-2", area: 500, altura: 15, pavimentos: 5, coluna: 0 }), "Iluminação").status, "exigido");
   assert.equal(st(M.avaliar({ divisao: "M-2", area: 500, altura: 6, pavimentos: 2, coluna: 0 }), "Iluminação").status, "nao_exigido");
+});
+caso("exemplo 2 (F-3 + E-1 secundária, piscina, sem gás)", () => {
+  const o = M.avaliarConjunto({ ocupacoes: [{ divisao: "F-3", area: 3632.42, lotacao: 433 }, { divisao: "E-1", area: 341.69, lotacao: 98 }],
+    altura: 0, pavimentos: 1, area_total: 3974.11, gas: false, riscos: ["piscina"] });
+  assert.equal(o.classificacao, "secundaria");
+  const exig = o.itens.filter((i) => i.status === "exigido").map((i) => i.smsci);
+  assert.equal(exig.length, 14);
+  assert.ok(exig.includes("Sistema antissucção em piscinas"));
+});
+caso("mista J-1 + F-8", () => {
+  const o = M.avaliarConjunto({ ocupacoes: [{ divisao: "J-1", area: 600 }, { divisao: "F-8", area: 400, lotacao: 300 }], altura: 13, pavimentos: 5 });
+  assert.equal(o.classificacao, "mista");
+  assert.deepEqual(o.partes.map((p) => p.resultado.coluna.rotulo), ["12 < H ≤ 23", "12 < H ≤ 23"]);
 });
 console.log(ok + " casos OK");
