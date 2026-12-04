@@ -1,3 +1,4 @@
+import type { Processamento } from './processar'
 /** Modelo de dados do projeto PPCI (tudo em metros no desenho). */
 
 export type Relacao = 'nao_isoladas' | 'compartimentadas' | 'isoladas'
@@ -37,6 +38,8 @@ export interface Elemento {
   /** identificação mostrada na planta (ex.: EX-01); vazio = automática */
   rotulo?: string
   obs?: string
+  /** gerado pelo botão Processar (some ao processar de novo, se não foi ajustado) */
+  auto?: boolean
 }
 
 /** Rota de fuga desenhada (polilinha). */
@@ -44,6 +47,7 @@ export interface Rota {
   id: string
   pts: [number, number][]
   nome?: string
+  auto?: boolean
 }
 
 /**
@@ -106,6 +110,8 @@ export interface Projeto {
   bdi: number
   /** altura de instalação das luminárias (m), para o espaçamento de 4×h */
   alturaLuminaria: number
+  /** resultado do último processamento automático da planta */
+  processamento?: Processamento | null
   atualizadoEm: string
 }
 

@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { lerCad, paraBase, type Lido } from '../cad/leitura'
 import { fmt } from '../engine/analise'
 import { FATOR_UNIDADE, type Unidade } from '../engine/tipos'
+import { processar } from './acaoProcessar'
 import { useProjeto } from './store'
 
 export default function DialogoImportar({ aoFechar }: { aoFechar: () => void }) {
@@ -35,12 +36,13 @@ export default function DialogoImportar({ aoFechar }: { aoFechar: () => void }) 
     }
   }
 
-  function importar() {
+  function importar(eProcessar: boolean) {
     if (!lido) return
     const base = paraBase(lido, unidade, lido.nome)
     base.camadas.forEach((c) => (c.visivel = !ocultas.has(c.nome)))
-    alterar((p) => ({ ...p, base }))
+    alterar((p) => ({ ...p, base, processamento: null }))
     aoFechar()
+    if (eProcessar) processar()
   }
 
   const dim = lido?.limites
@@ -103,10 +105,15 @@ export default function DialogoImportar({ aoFechar }: { aoFechar: () => void }) 
               {lido.entidades.length} elementos lidos{lido.ignoradas ? `; ${lido.ignoradas} ignorados (malhas 3D, imagens e outros sem uso na planta)` : ''}.
               {projeto.elementos.length > 0 && ' Os elementos de prevenção já inseridos continuam nas mesmas coordenadas.'}
             </p>
+            <p className="nota">
+              <b>Importar e processar</b> reconhece paredes, portas, ambientes e saídas e já distribui os elementos exigidos na aba Exigências (preencha-a antes).
+              Tudo fica editável na planta.
+            </p>
             <div className="acoes rodape">
               <button onClick={aoFechar}>Cancelar</button>
-              <button className="primario" onClick={importar}>
-                Importar
+              <button onClick={() => importar(false)}>Só importar</button>
+              <button className="primario" onClick={() => importar(true)} title="Importa e já gera a prevenção, o memorial e o orçamento">
+                Importar e processar
               </button>
             </div>
           </>

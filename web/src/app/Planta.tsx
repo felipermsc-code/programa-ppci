@@ -16,6 +16,7 @@ import { novoId } from '../engine/tipos'
 import { baixarArquivo } from './arquivo'
 import { useAnalise } from './calculo'
 import DialogoImportar from './DialogoImportar'
+import { processar } from './acaoProcessar'
 import { PainelPlanta } from './PainelPlanta'
 import { useProjeto } from './store'
 
@@ -99,6 +100,13 @@ function prepararBase(b: Base) {
 }
 
 function limitesProjeto(p: Projeto) {
+  // depois de processar: enquadra a edificação (a prancha pode ter cortes e fachadas ao lado)
+  if (p.base && p.processamento?.ambientes.length) {
+    const pts = [...p.processamento.ambientes.map((a) => [a.x, a.y]), ...p.elementos.map((e) => [e.x, e.y])]
+    const xs = pts.map((q) => q[0])
+    const ys = pts.map((q) => q[1])
+    return { x0: Math.min(...xs) - 5, y0: Math.min(...ys) - 5, x1: Math.max(...xs) + 5, y1: Math.max(...ys) + 5 }
+  }
   if (p.base) return p.base.limites
   const xs = [...p.elementos.map((e) => e.x), ...p.rotas.flatMap((r) => r.pts.map((q) => q[0]))]
   const ys = [...p.elementos.map((e) => e.y), ...p.rotas.flatMap((r) => r.pts.map((q) => q[1]))]
@@ -114,6 +122,8 @@ export default function Planta({ ativa }: { ativa: boolean }) {
   const analise = useAnalise()
   const [importar, setImportar] = useState(false)
   const [exportando, setExportando] = useState(false)
+  const processando = useProjeto((s) => s.processando)
+  const [verAmbientes, setVerAmbientes] = useState(true)
 
   const caixa = useRef<HTMLDivElement>(null)
   const tela = useRef<HTMLCanvasElement>(null)
@@ -138,12 +148,12 @@ export default function Planta({ ativa }: { ativa: boolean }) {
     const s = Math.min((tam.w - 40) / w, (tam.h - 40) / h)
     return { s, tx: tam.w / 2 - ((l.x0 + l.x1) / 2) * s, ty: tam.h / 2 + ((l.y0 + l.y1) / 2) * s }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [projeto.base?.limites, tam])
+  }, [projeto.base?.limites, projeto.processamento?.em, tam])
   // enquadra ao abrir projeto, ao importar planta e ao redimensionar até o usuário mexer
   const interagiu = useRef(false)
   useEffect(() => {
     interagiu.current = false
-  }, [carga, projeto.base?.entidades])
+  }, [carga, projeto.base?.entidades, projeto.processamento?.em])
   useEffect(() => {
     if (!interagiu.current && ativa) setVista(ajustar())
   }, [ajustar, ativa])
@@ -246,7 +256,7 @@ export default function Planta({ ativa }: { ativa: boolean }) {
         if (ferramenta === 'inserir') setRotInserir(rotInserir + 90)
         else if (selecao.length) {
           const sel = new Set(selecao)
-          alterar((p) => ({ ...p, elementos: p.elementos.map((x) => (sel.has(x.id) ? { ...x, rot: (x.rot + 90) % 360 } : x)) }))
+          alterar((p) => ({ ...p, elementos: p.elementos.map((x) => (sel.has(x.id) ? { ...x, rot: (x.rot + 90) % 360, auto: false } : x)) }))
         }
       } else if (e.key.toLowerCase() === 's') setFerramenta('selecionar')
       else if (e.key.toLowerCase() === 'f') setFerramenta('rota')
@@ -346,6 +356,19 @@ export default function Planta({ ativa }: { ativa: boolean }) {
           <button className="primario" onClick={() => setImportar(true)}>
             {projeto.base ? 'Trocar planta…' : 'Importar planta (DWG/DXF)…'}
           </button>
+          <button
+            className="primario processar"
+            disabled={!projeto.base || processando}
+            onClick={() => processar()}
+            title="Gera automaticamente extintores, iluminação, sinalização, alarme, rota de fuga… conforme as exigências (substitui o que foi gerado antes e não foi ajustado à mão)"
+          >
+            {processando ? 'Processando…' : '⚙ Processar'}
+          </button>
+          {projeto.processamento && (
+            <label className="chk" title="Mostra os ambientes e saídas reconhecidos no processamento">
+              <input type="checkbox" checked={verAmbientes} onChange={(e) => setVerAmbientes(e.target.checked)} /> ambientes
+            </label>
+          )}
           <span className="sep" />
           <button disabled={exportando || (!projeto.elementos.length && !projeto.rotas.length)} onClick={() => exportar('dwg', false)} title="Só as camadas de prevenção, nas coordenadas da arquitetura">
             DWG prevenção
@@ -451,6 +474,26 @@ export default function Planta({ ativa }: { ativa: boolean }) {
                 </g>
               )
             })}
+            {verAmbientes && projeto.processamento && (
+              <g className="ambientes" pointerEvents="none">
+                {projeto.processamento.ambientes.map((a, i) => (
+                  <text key={i} x={X(a.x)} y={Y(a.y)} textAnchor="middle">
+                    <tspan x={X(a.x)}>{a.nome}</tspan>
+                    <tspan x={X(a.x)} dy="1.2em">
+                      {fmt(a.area)} m²
+                    </tspan>
+                  </text>
+                ))}
+                {projeto.processamento.saidas.map((s, i) => (
+                  <g key={'s' + i}>
+                    <circle cx={X(s.x)} cy={Y(s.y)} r={Math.max(6, (s.largura / 2) * v.s)} className="saida-det" />
+                    <text x={X(s.x)} y={Y(s.y) + Math.max(6, (s.largura / 2) * v.s) + 12} textAnchor="middle" className="saida-txt">
+                      saída {fmt(s.largura)} m
+                    </text>
+                  </g>
+                ))}
+              </g>
+            )}
             {desenhos}
             {ferramenta === 'rota' && rotaTemp.length > 0 && <polyline points={rotaPts(cursor ? [...rotaTemp, [cursor.x, cursor.y]] : rotaTemp)} className="rota temp" />}
             {tipoPrev && cursor && (
@@ -461,7 +504,7 @@ export default function Planta({ ativa }: { ativa: boolean }) {
           </svg>
           {!projeto.base && !projeto.elementos.length && (
             <div className="vazio-planta">
-              <p>Importe a planta de arquitetura em DWG ou DXF (do AutoCAD, sem padrão de camadas).</p>
+              <p>Importe a planta de arquitetura em DWG ou DXF (do AutoCAD, sem padrão de camadas) e clique em <b>Processar</b>: o programa distribui os elementos exigidos e já monta o memorial e o orçamento.</p>
               <button className="primario" onClick={() => setImportar(true)}>
                 Importar planta…
               </button>

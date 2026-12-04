@@ -46,7 +46,7 @@ function Propriedades({ id }: { id: string }) {
         </h2>
         <div className="linha">
           <span>Nome</span>
-          <input value={rota.nome ?? ''} placeholder={c?.nome} onChange={(e) => alterar((x) => ({ ...x, rotas: x.rotas.map((r) => (r.id === id ? { ...r, nome: e.target.value } : r)) }), `rn-${id}`)} />
+          <input value={rota.nome ?? ''} placeholder={c?.nome} onChange={(e) => alterar((x) => ({ ...x, rotas: x.rotas.map((r) => (r.id === id ? { ...r, nome: e.target.value, auto: false } : r)) }), `rn-${id}`)} />
         </div>
         <div className="resumo">
           <div className="valor">
@@ -69,7 +69,7 @@ function Propriedades({ id }: { id: string }) {
   }
   if (!el) return <Geral />
   const t = TIPOS[el.tipo]
-  const set = (m: Partial<typeof el>, g?: string) => alterar((x) => ({ ...x, elementos: x.elementos.map((e) => (e.id === id ? { ...e, ...m } : e)) }), g)
+  const set = (m: Partial<typeof el>, g?: string) => alterar((x) => ({ ...x, elementos: x.elementos.map((e) => (e.id === id ? { ...e, ...m, auto: false } : e)) }), g)
   return (
     <>
       <h2>
@@ -80,6 +80,7 @@ function Propriedades({ id }: { id: string }) {
       </h2>
       <p className="sub">
         {SISTEMAS[t.sistema].nome} · {SISTEMAS[t.sistema].in}
+        {el.auto && ' · gerado pelo processamento'}
       </p>
       <div className="linha">
         <span>Tipo</span>
@@ -140,6 +141,26 @@ function Geral() {
         </ul>
       ) : (
         <p className="ok-msg">Nenhuma pendência encontrada nas verificações automáticas.</p>
+      )}
+
+      {p.processamento && (
+        <>
+          <h3>Processamento automático</h3>
+          <p className="nota">
+            {new Date(p.processamento.em).toLocaleString('pt-BR')} · área livre reconhecida {fmt(p.processamento.areaDetectada)} m² · paredes nas camadas{' '}
+            {p.processamento.camadasParede.join(', ') || '—'}
+          </p>
+          <ul className="avisos proc">
+            {p.processamento.notas.map((n, i) => (
+              <li key={i} className="av-info">
+                {n}
+              </li>
+            ))}
+          </ul>
+          <p className="nota">
+            Ao processar de novo, os elementos gerados pelo programa são refeitos; os que você inseriu, moveu ou editou ficam como estão.
+          </p>
+        </>
       )}
 
       <h3>Quantidades</h3>

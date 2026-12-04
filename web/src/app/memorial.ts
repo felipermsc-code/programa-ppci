@@ -108,6 +108,18 @@ function linhaExigencia(i: ItemExigencia) {
   return `<tr><td>${esc(i.smsci)}${i.vital ? ' <small>(vital)</small>' : ''}</td><td>${esc(i.in)}</td><td>${ROTULO_STATUS[i.status]}${i.abrangencia ? `<br><small>${esc(i.abrangencia)}</small>` : ''}</td></tr>`
 }
 
+function ambientesHtml(p: Projeto): string {
+  const pr = p.processamento
+  if (!pr?.ambientes.length) return ''
+  const soma = pr.ambientes.reduce((t, a) => t + a.area, 0)
+  return `<h3>Ambientes do pavimento</h3>
+<table class="grade"><thead><tr><th>Ambiente</th><th>Área útil (m²)</th><th>Saídas diretas</th></tr></thead><tbody>
+${pr.ambientes.map((a) => `<tr><td>${esc(a.nome)}</td><td class="n">${fmt(a.area)}</td><td class="n">${a.saidas || '—'}</td></tr>`).join('')}
+<tr><th>Total</th><th class="n">${fmt(soma)}</th><th class="n">${pr.saidas.length}</th></tr>
+</tbody></table>
+<p>Saídas para o exterior: ${pr.saidas.map((x, i) => `S${i + 1} com ${fmt(x.largura)} m`).join('; ') || 'não identificadas'}.</p>`
+}
+
 export function gerarMemorial(p: Projeto, r: ResultadoConjunto | null, a: Analise, o: Orcamento): string {
   const d = p.dados
   const hoje = new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' })
@@ -139,7 +151,7 @@ export function gerarMemorial(p: Projeto, r: ResultadoConjunto | null, a: Analis
 <tr><th>Lotação</th><td>${d.lotacao != null ? `${d.lotacao} pessoas` : 'não informada'}</td></tr>
 <tr><th>Gás combustível</th><td>${d.gas == null ? 'não informado' : d.gas ? 'possui instalação' : 'não possui instalação'}</td></tr>
 ${riscos.length ? `<tr><th>Riscos específicos</th><td>${riscos.map(esc).join('; ')}</td></tr>` : ''}
-</table>${p.observacoes ? `<p>${esc(p.observacoes).replace(/\n/g, '<br>')}</p>` : ''}`,
+</table>${p.observacoes ? `<p>${esc(p.observacoes).replace(/\n/g, '<br>')}</p>` : ''}${ambientesHtml(p)}`,
   )
 
   // 3. enquadramento e exigências

@@ -24,6 +24,7 @@ interface Estado {
   /** chave da última alteração agrupada (arrastes contam como um passo) */
   grupo: { chave: string; t: number } | null
   salvo: boolean
+  processando: boolean
 
   setAba: (a: Aba) => void
   setFerramenta: (f: Ferramenta, tipo?: string | null) => void
@@ -55,6 +56,7 @@ export const useProjeto = create<Estado>((set, get) => ({
   futuro: [],
   grupo: null,
   salvo: true,
+  processando: false,
 
   setAba: (aba) => set({ aba }),
   setFerramenta: (ferramenta, tipo = null) => set({ ferramenta, tipoInserir: ferramenta === 'inserir' ? tipo : null }),
@@ -105,8 +107,8 @@ export const useProjeto = create<Estado>((set, get) => ({
     get().alterar(
       (p) => ({
         ...p,
-        elementos: p.elementos.map((e) => (alvo.has(e.id) ? { ...e, x: e.x + dx, y: e.y + dy } : e)),
-        rotas: p.rotas.map((r) => (alvo.has(r.id) ? { ...r, pts: r.pts.map(([x, y]) => [x + dx, y + dy] as [number, number]) } : r)),
+        elementos: p.elementos.map((e) => (alvo.has(e.id) ? { ...e, x: e.x + dx, y: e.y + dy, auto: false } : e)),
+        rotas: p.rotas.map((r) => (alvo.has(r.id) ? { ...r, auto: false, pts: r.pts.map(([x, y]) => [x + dx, y + dy] as [number, number]) } : r)),
       }),
       grupo,
     )

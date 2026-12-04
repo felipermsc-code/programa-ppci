@@ -1517,3 +1517,12 @@ iframe.memorial {
 .tabela.orcamento {
   max-width: 1200px;
 }
+
+/* processamento automático */
+.barra-planta .processar{background:#1f6f43;border-color:#1f6f43}
+.barra-planta .processar:hover:not(:disabled){background:#185a36}
+.barra-planta .chk{display:inline-flex;align-items:center;gap:4px;font-size:13px;color:var(--texto-2,#555)}
+svg .ambientes text{font-size:12px;fill:#7b4fa0;opacity:.85;font-weight:500}
+svg .saida-det{fill:none;stroke:#b0249f;stroke-width:1.5;stroke-dasharray:4 3}
+svg .saida-txt{font-size:11px;fill:#b0249f}
+ul.avisos.proc li{cursor:default}
