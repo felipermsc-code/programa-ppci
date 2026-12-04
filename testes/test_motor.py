@@ -79,7 +79,7 @@ def test_terrea_zera_altura():
     assert r.coluna["rotulo"] == "Térreo"
 
 
-# Memorial real (escola E-1, 6.530 m², H 15,40 m, 5 pavimentos, 997 pessoas):
+# Memorial real (escola E-1, 5.107,16 m² conforme comprovante do CBMSC, H 15,40 m, 5 pavimentos, 997 pessoas):
 # os 15 sistemas do memorial saem exigidos e os 4 ausentes saem não exigidos.
 MEMORIAL_E1_EXIGIDOS = ["Acesso de viaturas", "Alarme", "Brigada", "Compartimentação vertical",
                         "Controle de materiais", "Detecção", "Extintores", "Gás", "Hidráulico",
@@ -89,7 +89,7 @@ MEMORIAL_E1_NAO = ["Chuveiros", "Compartimentação horizontal", "Controle de fu
 
 
 def test_memorial_escola_e1():
-    r = avaliar(Imovel(divisao="E-1", area=6530, altura=15.4, pavimentos=5, lotacao=997))
+    r = avaliar(Imovel(divisao="E-1", area=5107.16, altura=15.4, pavimentos=5, lotacao=997))
     assert r.tabela["id"] == "T7" and r.coluna["rotulo"] == "12 < H ≤ 23"
     for s in MEMORIAL_E1_EXIGIDOS:
         assert st(r, s)["status"] == "exigido", s

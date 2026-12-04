@@ -46,7 +46,7 @@ caso("térrea zera altura", () => assert.equal(M.avaliar({ divisao: "C-1", area:
 
 // Memorial real (escola E-1): 15 sistemas exigidos, 4 não exigidos
 caso("memorial E-1", () => {
-  const r = M.avaliar({ divisao: "E-1", area: 6530, altura: 15.4, pavimentos: 5, lotacao: 997 });
+  const r = M.avaliar({ divisao: "E-1", area: 5107.16, altura: 15.4, pavimentos: 5, lotacao: 997 });
   assert.equal(r.tabela.id, "T7"); assert.equal(r.coluna.rotulo, "12 < H ≤ 23");
   for (const s of ["Acesso de viaturas", "Alarme", "Brigada", "Compartimentação vertical", "Controle de materiais",
     "Detecção", "Extintores", "Gás", "Hidráulico", "Iluminação", "Instalação elétrica", "Plano",
